@@ -48,3 +48,6 @@ __pycache__/
 
 # 运行期上传文件（用户上传，非源码）
 feiyiweb_django/static/uploads/
+
+# 本地嵌入模型权重（ModelScope 下载，体量大，不入库）
+feiyiweb_django/models/

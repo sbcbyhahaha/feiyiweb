@@ -108,17 +108,20 @@ class Command(BaseCommand):
 
     def _embed_all(self):
         model = f"{EmbeddingService.PROVIDER}:{EmbeddingService.model_name()}"
+        items = list(HeritageItem.objects.all())
+        if not items:
+            self.stdout.write('  无实体可向量化')
+            return
+        texts = [self._item_text(it) for it in items]
+        self.stdout.write(f'  正在批量向量化 {len(items)} 个实体 (model={model}) ...')
+        vecs = EmbeddingService.embed_many(texts, is_query=False, batch_size=64)
         count = 0
-        warned = False
-        for item in HeritageItem.objects.all():
-            vec = EmbeddingService.embed(self._item_text(item))
+        for it, vec in zip(items, vecs):
             if vec is None:
-                if not warned:
-                    self.stderr.write('  向量生成失败（已跳过剩余），请检查网络/密钥配置')
-                    warned = True
-                continue
+                self.stderr.write('  向量生成失败，请检查本地模型/依赖；已跳过本批')
+                break
             EntityEmbedding.objects.update_or_create(
-                entity_type='item', entity_id=item.id, model=model, language='zh',
-                defaults={'vector': vec, 'text': self._item_text(item)})
+                entity_type='item', entity_id=it.id, model=model, language='zh',
+                defaults={'vector': vec, 'text': self._item_text(it)})
             count += 1
         self.stdout.write(self.style.SUCCESS(f'向量入库: {count} 条 (model={model})'))

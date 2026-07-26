@@ -29,7 +29,7 @@ def search_entities(query, top_k=10, use_embeddings=True):
     # 1) 向量语义召回
     emb_scores = {}
     if use_embeddings:
-        qvec = EmbeddingService.embed(query)
+        qvec = EmbeddingService.embed(query, is_query=True)
         if qvec:
             for e in EntityEmbedding.objects.filter(entity_type='item', language='zh'):
                 emb_scores[e.entity_id] = _cosine(qvec, e.vector)
