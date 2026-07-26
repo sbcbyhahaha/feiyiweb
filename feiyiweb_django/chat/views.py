@@ -185,6 +185,8 @@ def retrieve_kg_context(message, top_k=3):
             block += f"\n   申报地区：{region_str}"
         if batch_str:
             block += f"\n   公布批次：{batch_str}"
+        if r.get('description'):
+            block += f"\n   简介：{r['description']}（注：简介由 AI 整理，仅供参考）"
         # 多维度相似（同分类/同地区/同单位）作为「相近项目」提示，丰富约束
         try:
             rel = retrieval.related_entities(r['id'], top_k=3)

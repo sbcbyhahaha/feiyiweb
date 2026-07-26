@@ -1,21 +1,55 @@
 import math
+import threading
 from collections import defaultdict
 
+import numpy as np
 from django.db.models import Q
 
 from .models import (HeritageItem, HeritageRecord, EntityEmbedding)
 from .services import EmbeddingService
 
 
-def _cosine(a, b):
-    if not a or not b or len(a) != len(b):
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(x * x for x in b))
-    if na == 0 or nb == 0:
-        return 0.0
-    return dot / (na * nb)
+# --------------------------------------------------------------------------- #
+# 实体向量矩阵缓存（进程内，避免每次检索全量查库 + 纯 Python 余弦）
+# --------------------------------------------------------------------------- #
+_EMB_LOCK = threading.Lock()
+_EMB_CACHE = {'ids': None, 'matrix': None, 'model': None}
+
+
+def clear_embedding_cache():
+    """ETL 重新生成向量后调用，使进程内缓存失效。"""
+    with _EMB_LOCK:
+        _EMB_CACHE['ids'] = None
+        _EMB_CACHE['matrix'] = None
+        _EMB_CACHE['model'] = None
+
+
+def _load_embedding_matrix():
+    ids = _EMB_CACHE['ids']
+    mat = _EMB_CACHE['matrix']
+    if ids is not None and mat is not None:
+        return ids, mat
+    with _EMB_LOCK:
+        # double-check（防止并发重复加载）
+        if _EMB_CACHE['ids'] is not None and _EMB_CACHE['matrix'] is not None:
+            return _EMB_CACHE['ids'], _EMB_CACHE['matrix']
+        rows = list(
+            EntityEmbedding.objects
+            .filter(entity_type='item', language='zh')
+            .values_list('entity_id', 'model', 'vector')
+        )
+        if not rows:
+            return [], None
+        ids = [r[0] for r in rows]
+        mat = np.array([r[2] for r in rows], dtype=np.float32)
+        # L2 归一化：使矩阵乘即余弦相似度
+        norms = np.linalg.norm(mat, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        mat = mat / norms
+        _EMB_CACHE['ids'] = ids
+        _EMB_CACHE['matrix'] = mat
+        _EMB_CACHE['model'] = rows[0][1]
+        return ids, mat
 
 
 def search_entities(query, top_k=10, use_embeddings=True):
@@ -26,40 +60,59 @@ def search_entities(query, top_k=10, use_embeddings=True):
     if not query:
         return []
 
-    # 1) 向量语义召回
-    emb_scores = {}
-    if use_embeddings:
-        qvec = EmbeddingService.embed(query, is_query=True)
-        if qvec:
-            for e in EntityEmbedding.objects.filter(entity_type='item', language='zh'):
-                emb_scores[e.entity_id] = _cosine(qvec, e.vector)
-
-    # 2) 关键词/类别召回
+    # 1) 名称/类别关键词召回
     name_hits = set(HeritageItem.objects.filter(
         Q(name__icontains=query) | Q(name_en__icontains=query)
     ).values_list('id', flat=True))
     cat_hits = set(HeritageItem.objects.filter(
         category__name__icontains=query).values_list('id', flat=True))
 
+    # 2) 向量语义召回（numpy 矩阵化，取 top-K 候选 + 阈值降噪）
+    emb_scores = {}
+    if use_embeddings:
+        qvec = EmbeddingService.embed(query, is_query=True)
+        if qvec:
+            ids, mat = _load_embedding_matrix()
+            if mat is not None and len(ids):
+                q = np.array(qvec, dtype=np.float32)
+                nq = np.linalg.norm(q)
+                if nq > 0:
+                    q = q / nq
+                    sims = mat @ q                      # 矩阵已 L2 归一化 → 即余弦
+                    K = min(max(top_k * 20, 200), len(ids))
+                    for i in np.argpartition(-sims, K)[:K]:
+                        s = float(sims[i])
+                        if s > 0.05:                    # 过滤弱相关噪点
+                            emb_scores[ids[i]] = s
+
     cand_ids = set(emb_scores.keys()) | name_hits | cat_hits
     if not cand_ids:
         return []
 
+    # 3) 批量取实体与记录（消除 N+1）
     items = {it.id: it for it in HeritageItem.objects.filter(id__in=cand_ids)}
-    ql = query.lower()
+    rec_map = defaultdict(list)
+    for rec in HeritageRecord.objects.filter(item_id__in=cand_ids)\
+            .select_related('region', 'protection_unit'):
+        rec_map[rec.item_id].append(rec)
 
+    ql = query.lower()
     results = []
     for iid, it in items.items():
         s_emb = emb_scores.get(iid, 0.0)
         s_name = 1.0 if (query in (it.name or '') or ql in (it.name_en or '').lower()) else 0.0
         score = s_emb * 0.7 + s_name * 0.3
+        recs = rec_map.get(iid, [])
+        regions = [r.region.name for r in recs][:5]
+        batches = list({r.batch for r in recs if r.batch})[:5]
         results.append({
             'id': it.id,
             'name': it.name,
             'name_en': it.name_en,
             'category': it.category.name if it.category else None,
-            'regions': list(it.records.values_list('region__name', flat=True)[:5]),
-            'batches': list(it.records.values_list('batch', flat=True).distinct()[:5]),
+            'description': it.description or '',
+            'regions': regions,
+            'batches': batches,
             'score': round(score, 4),
             'semantic_score': round(s_emb, 4),
         })

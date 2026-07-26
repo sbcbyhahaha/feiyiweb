@@ -152,6 +152,7 @@
                     '</div>' + badge +
                 '</div>' +
                 (regions ? '<div class="kg-card-regions">📍 ' + escapeHtml(regions) + '</div>' : '') +
+                (r.description ? '<div class="kg-card-desc">' + escapeHtml(r.description.slice(0, 46)) + (r.description.length > 46 ? '…' : '') + '</div>' : '') +
                 '<div class="kg-card-score"><span>语义匹配</span>' +
                     '<span class="kg-bar"><span class="kg-bar-fill" style="width:' + score + '%"></span></span>' +
                     '<span class="kg-score-num">' + score + '%</span></div>' +
@@ -204,7 +205,8 @@
             ? '<span class="kg-card-badge" style="background:' + catColor(d.category) + '">' + escapeHtml(d.category) + '</span>'
             : '';
         const desc = d.description
-            ? '<p class="kg-drawer-desc">' + escapeHtml(d.description) + '</p>'
+            ? '<p class="kg-drawer-desc">' + escapeHtml(d.description) + '</p>' +
+              '<p class="kg-drawer-ai-note">🤖 简介由 AI 基于公开资料整理，仅供参考</p>'
             : '<p class="kg-drawer-desc kg-muted">图谱中暂无该项目的文字简介，可向菲菲提问试试～</p>';
 
         const body = drawer.querySelector('.kg-drawer-body');

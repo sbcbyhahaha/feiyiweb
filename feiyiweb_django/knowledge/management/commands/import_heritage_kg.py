@@ -8,6 +8,7 @@ from django.db import transaction
 from knowledge.models import (Category, Region, ProtectionUnit,
                                HeritageItem, HeritageRecord, EntityEmbedding)
 from knowledge.services import EmbeddingService
+from knowledge import retrieval
 
 
 class Command(BaseCommand):
@@ -124,4 +125,5 @@ class Command(BaseCommand):
                 entity_type='item', entity_id=it.id, model=model, language='zh',
                 defaults={'vector': vec, 'text': self._item_text(it)})
             count += 1
+        retrieval.clear_embedding_cache()   # 向量已更新，使检索缓存失效
         self.stdout.write(self.style.SUCCESS(f'向量入库: {count} 条 (model={model})'))
