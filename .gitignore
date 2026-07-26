@@ -42,3 +42,9 @@ npm-debug.log*
 .venv_new/
 __pycache__/
 *.pyc
+
+# WorkBuddy 本地工作记忆（勿提交）
+.workbuddy/
+
+# 运行期上传文件（用户上传，非源码）
+feiyiweb_django/static/uploads/
