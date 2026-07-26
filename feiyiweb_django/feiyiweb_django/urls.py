@@ -14,6 +14,7 @@ urlpatterns = [
     path('api/', include('chat.urls')),
     path('api/', include('commerce.urls')),
     path('api/', include('media.urls')),
+    path('api/kg/', include('knowledge.urls')),
 ]
 
 if settings.DEBUG:
