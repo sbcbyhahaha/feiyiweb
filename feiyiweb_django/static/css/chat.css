@@ -323,3 +323,43 @@
     0%, 60%, 100% { opacity: 0.3; }
     30% { opacity: 1; }
 }
+
+/* 知识图谱引用芯片（检索增强可溯源展示） */
+.kg-sources {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(201, 169, 110, 0.35);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+.kg-sources-label {
+    font-size: 0.65rem;
+    color: var(--chat-primary);
+    letter-spacing: 1px;
+    width: 100%;
+    margin-bottom: 2px;
+}
+.kg-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(201, 169, 110, 0.15);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    color: #f2e8da;
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    transition: all 0.2s;
+    cursor: default;
+}
+.kg-chip:hover {
+    background: rgba(201, 169, 110, 0.3);
+    transform: translateY(-1px);
+}
+.kg-chip-meta {
+    color: rgba(242, 232, 218, 0.6);
+    font-size: 0.65rem;
+}

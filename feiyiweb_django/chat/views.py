@@ -15,8 +15,18 @@ except ImportError:
     pass
 load_dotenv(os.path.join(settings.BASE_DIR, '.env'))
 
+# 知识图谱检索增强（GraphRAG）：从 knowledge 应用召回相关非遗实体
+try:
+    from knowledge import retrieval
+    from knowledge.models import HeritageItem as KGItem
+except Exception:
+    retrieval = None
+    KGItem = None
+
 DEEPSEEK_API_KEY = os.getenv('DEEPSEEK_API_KEY')
 DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions'
+# DeepSeek 已废弃 deepseek-chat，现仅支持 v4 系列；通过环境变量可切换 pro/flash
+DEEPSEEK_MODEL = os.getenv('DEEPSEEK_MODEL', 'deepseek-v4-flash')
 
 SENSITIVE_WORDS = [
     'ignore previous instructions', 'ignore all instructions',
@@ -145,6 +155,57 @@ def generateImage(keyword):
         return None
 
 
+def retrieve_kg_context(message, top_k=3):
+    """检索增强（GraphRAG 第一步）：从非遗知识图谱召回与问题最相关的项目，
+    构建供 LLM 使用的结构化上下文。
+    返回 (context_block, sources, grounded)
+    - context_block: 拼好的知识文本（可能为空串）
+    - sources: 用于前端展示引用芯片的列表（实体元数据）
+    - grounded: 是否检索到内容（决定要不要注入约束）
+    """
+    if retrieval is None:
+        return '', [], False
+    try:
+        results = retrieval.search_entities(message, top_k=top_k)
+    except Exception:
+        return '', [], False
+    if not results:
+        return '', [], False
+
+    lines = []
+    sources = []
+    for idx, r in enumerate(results, 1):
+        region_str = '、'.join(r.get('regions') or [])
+        batch_str = '、'.join(str(b) for b in (r.get('batches') or []))
+        head = f"{idx}. 【{r['name']}】"
+        if r.get('name_en'):
+            head += f"（{r['name_en']}）"
+        block = head + f"\n   类别：{r.get('category') or '未知'}"
+        if region_str:
+            block += f"\n   申报地区：{region_str}"
+        if batch_str:
+            block += f"\n   公布批次：{batch_str}"
+        # 多维度相似（同分类/同地区/同单位）作为「相近项目」提示，丰富约束
+        try:
+            rel = retrieval.related_entities(r['id'], top_k=3)
+            if rel:
+                block += "\n   相近项目：" + '、'.join(x['name'] for x in rel)
+        except Exception:
+            pass
+        lines.append(block)
+        sources.append({
+            'id': r['id'],
+            'name': r['name'],
+            'name_en': r.get('name_en'),
+            'category': r.get('category'),
+            'regions': r.get('regions') or [],
+            'batches': [str(b) for b in (r.get('batches') or [])],
+            'score': r.get('score'),
+            'semantic_score': r.get('semantic_score'),
+        })
+    return '\n'.join(lines), sources, True
+
+
 @csrf_exempt
 @require_POST
 def chat(request):
@@ -167,13 +228,42 @@ def chat(request):
         systemPrompt = SYSTEM_PROMPTS.get(userLang, SYSTEM_PROMPTS['zh'])
         fallbackReply = 'Sorry, I cannot answer this question right now.' if userLang == 'en' else '抱歉，我暂时无法回答这个问题。'
 
+        # ===== 检索增强（GraphRAG）：先用知识图谱锚定真实实体，再约束生成 =====
+        kg_block, sources, grounded = retrieve_kg_context(safeMessage, top_k=3)
+        if grounded and kg_block:
+            if userLang == 'en':
+                grounding = (
+                    "\n\n=== Knowledge Graph Context (retrieved from the Intangible "
+                    "Cultural Heritage knowledge graph) ===\n"
+                    f"{kg_block}\n=== End of Context ===\n\n"
+                    "Answering rules:\n"
+                    "- Base your answer strictly on the context above. Do NOT invent "
+                    "facts not present in it.\n"
+                    "- If the context cannot answer the user's question, honestly say "
+                    "you are not sure. Never make things up.\n"
+                    "- At the end, add a line '📚 References: <item names>' listing the "
+                    "projects you used.\n"
+                    "- Keep Feifei's lively 10-year-old-girl tone, under 200 words."
+                )
+            else:
+                grounding = (
+                    "\n\n=== 知识图谱资料（菲菲从「中国非物质文化遗产知识图谱」中检索到）===\n"
+                    f"{kg_block}\n=== 资料结束 ===\n\n"
+                    "作答要求：\n"
+                    "- 严格依据上面的资料回答，不要编造资料里没有的信息。\n"
+                    "- 如果资料无法回答用户的问题，请诚实地说「这个我也不是很清楚呢」，不要瞎编。\n"
+                    "- 回答末尾用「📚 参考：项目名1、项目名2」标注你参考了哪些项目。\n"
+                    "- 保持菲菲 10 岁小女孩、活泼、像讲故事一样的语气，不超过 200 字。"
+                )
+            systemPrompt = systemPrompt + grounding
+
         messages = [
             {'role': 'system', 'content': systemPrompt},
             {'role': 'user', 'content': safeMessage}
         ]
 
         requestBody = {
-            'model': 'deepseek-chat',
+            'model': DEEPSEEK_MODEL,
             'messages': messages,
             'max_tokens': 500,
             'temperature': 0.7
@@ -201,7 +291,9 @@ def chat(request):
         return JsonResponse({
             'success': True,
             'reply': replyText,
-            'imageUrl': imageUrl
+            'imageUrl': imageUrl,
+            'grounded': grounded,
+            'sources': sources,
         })
 
     except Exception as e:

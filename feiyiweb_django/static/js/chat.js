@@ -80,13 +80,30 @@
             return { contentSpan, cursorSpan, msgDiv };
         }
 
-        function displayAiContent(contentSpan, cursorSpan, htmlContent, imageUrl = null) {
+        function displayAiContent(contentSpan, cursorSpan, htmlContent, imageUrl = null, sources = null) {
             contentSpan.innerHTML = htmlContent;
             cursorSpan.style.display = 'inline-block';
             setTimeout(() => {
                 cursorSpan.style.display = 'none';
                 scrollToBottom();
             }, 200);
+            // 知识图谱引用芯片（检索增强的可溯源展示）
+            if (sources && sources.length) {
+                const srcDiv = document.createElement('div');
+                srcDiv.className = 'kg-sources';
+                let chips = '<div class="kg-sources-label">📖 知识图谱参考</div>';
+                chips += sources.map(s => {
+                    const meta = [];
+                    if (s.category) meta.push(escapeHtml(s.category));
+                    if (s.regions && s.regions.length) meta.push(escapeHtml(s.regions.slice(0, 2).join('、')));
+                    const metaStr = meta.length ? ` <span class="kg-chip-meta">${meta.join(' · ')}</span>` : '';
+                    const tip = escapeHtml(s.name_en ? (s.name + ' · ' + s.name_en) : s.name);
+                    return `<span class="kg-chip" title="${tip}">📚 ${escapeHtml(s.name)}${metaStr}</span>`;
+                }).join('');
+                srcDiv.innerHTML = chips;
+                contentSpan.parentNode.appendChild(srcDiv);
+                scrollToBottom();
+            }
             if (imageUrl) {
                 const imgDiv = document.createElement('div');
                 imgDiv.className = 'chat-image';
@@ -130,7 +147,7 @@
                     let replyText = data.reply || tt('aiNoContent');
                     replyText = replyText.replace(/\n/g, '<br>');
                     const highlightedText = highlightKeywords(replyText);
-                    displayAiContent(contentSpan, cursorSpan, highlightedText, data.imageUrl);
+                    displayAiContent(contentSpan, cursorSpan, highlightedText, data.imageUrl, data.sources);
                 } else {
                     displayAiContent(contentSpan, cursorSpan, tt('aiSorry') + escapeHtml(data.error || tt('aiUnknownError')));
                 }
