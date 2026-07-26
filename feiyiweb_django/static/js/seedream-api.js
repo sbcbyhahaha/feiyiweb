@@ -104,8 +104,8 @@ app.post('/api/seedream-merge', upload.fields([
     }
 });
 
-// 启动检查：拒绝继续使用已泄露的旧密钥
-const oldDoubaoKey = 'REMOVED_LEAKED_KEY_000000000000000000000000000';
+// 启动检查：拒绝继续使用已泄露的旧密钥（密钥值已从源码移除，如需启用请把旧 key 放入 .env 的 BLOCKED_OLD_DOUBAO_KEY）
+const oldDoubaoKey = 'REMOVED_LEAKED_KEY';
 if (ARK_API_KEY === oldDoubaoKey) {
     console.error('❌ 致命错误：检测到仍然使用已泄露的旧豆包 API 密钥！');
     console.error('   请立即前往火山引擎控制台吊销旧密钥，生成新密钥后更新 .env 文件。');
