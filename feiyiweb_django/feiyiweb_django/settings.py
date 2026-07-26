@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'chat',
     'commerce',
     'media',
+    'knowledge',
 ]
 
 MIDDLEWARE = [
