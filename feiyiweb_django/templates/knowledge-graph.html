@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/static/css/auth.css">
     <link rel="stylesheet" href="/static/css/navbar.css">
     <link rel="stylesheet" href="/static/css/common.css">
+    <link rel="stylesheet" href="/static/css/kg-explorer.css">
     <style>
         html, body {
             min-height: 100%;
@@ -410,6 +411,24 @@
     <i class="fas fa-spinner fa-pulse"></i> <span data-i18n="loadingKnowledge">正在加载非遗数据...</span>
 </div>
 
+<!-- Phase 3：语义搜索栏（支持基于语义的相似实体搜索） -->
+<div class="kg-search-bar">
+    <i class="fas fa-search kg-search-icon"></i>
+    <input type="text" id="kgSearchInput" placeholder="语义搜索非遗项目，如「用竹子编的工艺品」「江南水乡的戏曲」" autocomplete="off">
+    <button class="kg-search-btn" id="kgSearchBtn">搜索</button>
+</div>
+<div class="kg-search-results" id="kgSearchResults"></div>
+
+<!-- Phase 3：非遗项目详情抽屉（点节点 / 点搜索卡片 / 点菲菲引用芯片 都可打开） -->
+<div class="kg-drawer-backdrop" id="kgDrawerBackdrop"></div>
+<div class="kg-drawer" id="kgDrawer">
+    <div class="kg-drawer-header">
+        <span class="kg-drawer-kicker">知识图谱 · 项目详情</span>
+        <button class="kg-drawer-close" id="kgDrawerClose">&times;</button>
+    </div>
+    <div class="kg-drawer-body"></div>
+</div>
+
 <!-- AI 聊天窗口（菲菲无头像版） -->
 <div id="aiChatWindow" class="ai-chat-window">
     <div class="chat-header">
@@ -678,6 +697,11 @@
                     if (d.isCategory) {
                         e.stopPropagation();
                         toggleCategory(d);
+                    } else if (d.isItem) {
+                        e.stopPropagation();
+                        if (window.KgExplorer) {
+                            window.KgExplorer.openItemByName(d.name, d.origCategory);
+                        }
                     }
                 })
                     .on('mouseenter', function (e, d) {
@@ -773,7 +797,35 @@
                 });
                 legendDiv.appendChild(item);
             }
+            exposeGraphApi();
             startSimulation();
+        }
+
+        // 向 Phase 3 探索器暴露图谱操作（节点查找 + 聚焦高亮）
+        let __kgApiReadyDispatched = false;
+        function exposeGraphApi() {
+            window.kgGraphApi = {
+                findNode: (name, category) =>
+                    allNodes.find(n => n.isItem && n.name === name && n.origCategory === category),
+                findNodeByName: (name) =>
+                    allNodes.filter(n => n.isItem && n.name === name),
+                highlightSet: (ids) => {
+                    const set = new Set(ids || []);
+                    nodeG.selectAll('g.node').classed('kg-focused', d => set.has(d.id));
+                    svg.classed('kg-has-focus', set.size > 0);
+                    linkG.selectAll('line').classed('kg-link-hi',
+                        d => set.has(d.source.id) && set.has(d.target.id));
+                },
+                clearHighlight: () => {
+                    nodeG.selectAll('g.node').classed('kg-focused', false);
+                    svg.classed('kg-has-focus', false);
+                    linkG.selectAll('line').classed('kg-link-hi', false);
+                }
+            };
+            if (!__kgApiReadyDispatched) {
+                __kgApiReadyDispatched = true;
+                document.dispatchEvent(new Event('kg:ready'));
+            }
         }
 
         function escapeHtml(str) {
@@ -847,6 +899,8 @@
 
 <!-- 引入聊天组件脚本（菲菲助手） -->
 <script src="/static/js/chat.js"></script>
+<!-- 引入 Phase 3 图谱探索器（语义搜索 + 详情抽屉 + 图谱联动） -->
+<script src="/static/js/kg-explorer.js"></script>
 <!-- 引入侧边栏脚本（公告｜公众号｜AI助手｜回顶部） -->
 <script src="/static/js/sidebar.js"></script>
 <script src="/static/js/password-utils.js"></script>

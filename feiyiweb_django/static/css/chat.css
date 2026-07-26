@@ -353,11 +353,13 @@
     font-size: 0.72rem;
     line-height: 1.2;
     transition: all 0.2s;
-    cursor: default;
+    cursor: pointer;
 }
 .kg-chip:hover {
-    background: rgba(201, 169, 110, 0.3);
+    background: rgba(201, 169, 110, 0.35);
+    border-color: rgba(255, 217, 102, 0.7);
     transform: translateY(-1px);
+    box-shadow: 0 4px 12px -4px rgba(255, 217, 102, 0.4);
 }
 .kg-chip-meta {
     color: rgba(242, 232, 218, 0.6);

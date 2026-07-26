@@ -2,6 +2,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 from . import retrieval
+from .models import HeritageItem
 
 
 def _ok(data, extra=None):
@@ -51,3 +52,49 @@ def subgraph(request):
     except (TypeError, ValueError):
         return JsonResponse({'success': False, 'error': 'invalid entity id'}, status=400)
     return _ok(retrieval.subgraph(item_id))
+
+
+@require_GET
+def item(request):
+    """GET /api/kg/item?id=123  或  ?name=皮影戏&category=传统戏剧
+    返回单个非遗项目的完整详情 + 相近项目 + 子图，供 Web 详情抽屉与图谱联动使用。"""
+    item_id = request.GET.get('id')
+    name = request.GET.get('name')
+    category = request.GET.get('category')
+
+    obj = None
+    if item_id:
+        try:
+            obj = HeritageItem.objects.get(id=int(item_id))
+        except (TypeError, ValueError, HeritageItem.DoesNotExist):
+            obj = None
+    if obj is None and name:
+        q = HeritageItem.objects.filter(name=name)
+        if category:
+            q = q.filter(category__name=category)
+        obj = q.first()
+    if obj is None:
+        return JsonResponse({'success': False, 'error': '未找到该项目'}, status=404)
+
+    try:
+        related = retrieval.related_entities(obj.id, top_k=8)
+    except Exception:
+        related = []
+    try:
+        subgraph_data = retrieval.subgraph(obj.id)
+    except Exception:
+        subgraph_data = {'nodes': [], 'edges': []}
+
+    return _ok({
+        'id': obj.id,
+        'name': obj.name,
+        'name_en': obj.name_en,
+        'category': obj.category.name if obj.category else None,
+        'description': obj.description,
+        'image_url': obj.image_url,
+        'regions': list(obj.records.values_list('region__name', flat=True)),
+        'batches': [str(b) for b in obj.records.values_list('batch', flat=True).distinct()],
+        'protection_units': list(obj.records.values_list('protection_unit__name', flat=True).distinct()),
+        'related': related,
+        'subgraph': subgraph_data,
+    })

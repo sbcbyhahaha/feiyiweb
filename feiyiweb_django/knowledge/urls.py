@@ -7,4 +7,5 @@ urlpatterns = [
     path('link', views.link, name='kg-link'),
     path('related', views.related, name='kg-related'),
     path('subgraph', views.subgraph, name='kg-subgraph'),
+    path('item', views.item, name='kg-item'),
 ]

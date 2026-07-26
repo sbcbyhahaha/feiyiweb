@@ -1,0 +1,266 @@
+/* kg-explorer.css — Phase 3：语义搜索框 + 结果卡片 + 详情抽屉 + 图谱高亮 */
+
+/* ---------- 语义搜索栏 ---------- */
+.kg-search-bar {
+    position: fixed;
+    top: 92px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(680px, calc(100% - 96px));
+    z-index: 30;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: rgba(18, 22, 36, 0.82);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(201, 169, 110, 0.45);
+    border-radius: 40px;
+    padding: 8px 10px 8px 20px;
+    box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: border-color 0.25s, box-shadow 0.25s;
+}
+.kg-search-bar:focus-within {
+    border-color: rgba(255, 217, 102, 0.8);
+    box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(255, 217, 102, 0.15);
+}
+.kg-search-bar .kg-search-icon {
+    color: #c9a96e;
+    font-size: 0.95rem;
+}
+.kg-search-bar input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #f3ecde;
+    font-size: 0.95rem;
+    font-family: inherit;
+    padding: 6px 4px;
+}
+.kg-search-bar input::placeholder { color: rgba(243, 236, 222, 0.45); }
+.kg-search-bar .kg-search-btn {
+    background: linear-gradient(135deg, #c9a96e, #a5834e);
+    border: none;
+    color: #1f1b18;
+    font-weight: 600;
+    border-radius: 30px;
+    padding: 8px 18px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: transform 0.2s, filter 0.2s;
+    white-space: nowrap;
+}
+.kg-search-bar .kg-search-btn:hover { transform: scale(1.04); filter: brightness(1.08); }
+
+/* ---------- 搜索结果下拉 ---------- */
+.kg-search-results {
+    position: fixed;
+    top: 150px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(680px, calc(100% - 96px));
+    max-height: 64vh;
+    overflow-y: auto;
+    z-index: 29;
+    background: rgba(16, 20, 33, 0.95);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(201, 169, 110, 0.4);
+    border-radius: 18px;
+    padding: 12px;
+    display: none;
+    box-shadow: 0 24px 50px -16px rgba(0, 0, 0, 0.7);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(201, 169, 110, 0.5) transparent;
+}
+.kg-search-results::-webkit-scrollbar { width: 6px; }
+.kg-search-results::-webkit-scrollbar-thumb { background: rgba(201, 169, 110, 0.5); border-radius: 3px; }
+.kg-results-label {
+    font-size: 0.72rem;
+    color: #c9a96e;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    padding: 0 4px;
+}
+.kg-loading, .kg-loading-sm, .kg-empty, .kg-empty-sm {
+    color: rgba(243, 236, 222, 0.6);
+    font-size: 0.8rem;
+    padding: 14px;
+    text-align: center;
+}
+.kg-loading-sm, .kg-empty-sm { padding: 8px 4px; font-size: 0.72rem; }
+
+/* 结果卡片 */
+.kg-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(201, 169, 110, 0.22);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    transition: border-color 0.2s, transform 0.2s, background 0.2s;
+    cursor: default;
+}
+.kg-card:hover {
+    border-color: rgba(255, 217, 102, 0.55);
+    background: rgba(255, 255, 255, 0.06);
+    transform: translateY(-1px);
+}
+.kg-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kg-card-name { font-size: 1rem; font-weight: 600; color: #f5ead2; }
+.kg-card-en { font-size: 0.72rem; color: rgba(243, 236, 222, 0.5); font-weight: 400; }
+.kg-card-badge {
+    font-size: 0.65rem;
+    color: #1f1b18;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.kg-card-regions { font-size: 0.78rem; color: rgba(243, 236, 222, 0.75); margin-top: 6px; }
+.kg-card-score {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 0.7rem;
+    color: rgba(243, 236, 222, 0.6);
+}
+.kg-bar {
+    flex: 1;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.kg-bar-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #c9a96e, #ffd966);
+    border-radius: 4px;
+}
+.kg-score-num { color: #ffd966; font-weight: 600; min-width: 34px; text-align: right; }
+.kg-card-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.kg-card-actions button {
+    background: rgba(201, 169, 110, 0.14);
+    border: 1px solid rgba(201, 169, 110, 0.4);
+    color: #f2e8da;
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.kg-card-actions button:hover { background: rgba(201, 169, 110, 0.32); transform: translateY(-1px); }
+.kg-card-rel { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.kg-rel-chip {
+    background: rgba(72, 219, 251, 0.14);
+    border: 1px solid rgba(72, 219, 251, 0.4);
+    color: #bfeefb;
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 0.7rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.kg-rel-chip:hover { background: rgba(72, 219, 251, 0.3); transform: translateY(-1px); }
+
+/* ---------- 详情抽屉 ---------- */
+.kg-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(2px);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+}
+.kg-drawer-backdrop.show { opacity: 1; pointer-events: auto; }
+.kg-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: min(440px, 92vw);
+    height: 100vh;
+    background: linear-gradient(160deg, rgba(24, 28, 44, 0.98), rgba(14, 18, 30, 0.98));
+    backdrop-filter: blur(20px);
+    border-left: 1px solid rgba(201, 169, 110, 0.5);
+    box-shadow: -20px 0 50px -20px rgba(0, 0, 0, 0.7);
+    z-index: 61;
+    transform: translateX(100%);
+    transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+}
+.kg-drawer.open { transform: translateX(0); }
+.kg-drawer-header {
+    padding: 20px 24px 14px;
+    border-bottom: 1px solid rgba(201, 169, 110, 0.25);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.kg-drawer-header .kg-drawer-kicker { font-size: 0.68rem; color: #c9a96e; letter-spacing: 2px; }
+.kg-drawer-close {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(201, 169, 110, 0.4);
+    color: #f2e8da;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+    transition: all 0.2s;
+}
+.kg-drawer-close:hover { background: #c9a96e; color: #1f1b18; transform: rotate(90deg); }
+.kg-drawer-body { padding: 20px 24px 28px; overflow-y: auto; flex: 1; }
+.kg-drawer-title { font-size: 1.4rem; font-weight: 700; color: #ffefce; margin-bottom: 10px; }
+.kg-drawer-en { font-size: 0.8rem; color: rgba(243, 236, 222, 0.5); font-weight: 400; }
+.kg-drawer-desc { font-size: 0.86rem; line-height: 1.7; color: rgba(243, 236, 222, 0.82); margin: 12px 0; }
+.kg-drawer-desc.kg-muted { color: rgba(243, 236, 222, 0.4); font-style: italic; }
+.kg-drawer-section {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed rgba(201, 169, 110, 0.25);
+    font-size: 0.84rem;
+    color: rgba(243, 236, 222, 0.82);
+    line-height: 1.6;
+}
+.kg-sec-label { font-size: 0.72rem; color: #c9a96e; margin-bottom: 4px; letter-spacing: 0.5px; }
+.kg-rel-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.kg-drawer-ask {
+    margin-top: 20px;
+    width: 100%;
+    background: linear-gradient(135deg, #c9a96e, #a5834e);
+    border: none;
+    color: #1f1b18;
+    font-weight: 700;
+    font-size: 0.95rem;
+    border-radius: 30px;
+    padding: 12px;
+    cursor: pointer;
+    transition: transform 0.2s, filter 0.2s;
+}
+.kg-drawer-ask:hover { transform: scale(1.02); filter: brightness(1.08); }
+
+/* ---------- 图谱节点高亮（由 kgGraphApi 控制 class） ---------- */
+.graph-svg.kg-has-focus g.node:not(.kg-focused) circle { opacity: 0.16; }
+.graph-svg.kg-has-focus g.node:not(.kg-focused) text { opacity: 0.16; }
+g.node.kg-focused circle {
+    stroke: #ffd966 !important;
+    stroke-width: 3px !important;
+    filter: drop-shadow(0 0 9px rgba(255, 217, 102, 0.9));
+}
+g.node.kg-focused text { fill: #ffd966 !important; font-weight: 700; }
+.graph-svg.kg-has-focus line:not(.kg-link-hi) { opacity: 0.08 !important; }
+line.kg-link-hi {
+    stroke: #ffd966 !important;
+    stroke-opacity: 0.9 !important;
+    stroke-width: 2.6px !important;
+}
+
+@media (max-width: 768px) {
+    .kg-search-bar { width: calc(100% - 24px); top: 84px; padding: 6px 8px 6px 16px; }
+    .kg-search-results { width: calc(100% - 24px); top: 140px; }
+    .kg-search-bar .kg-search-btn { padding: 7px 14px; }
+}

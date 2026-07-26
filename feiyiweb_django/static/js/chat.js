@@ -98,10 +98,27 @@
                     if (s.regions && s.regions.length) meta.push(escapeHtml(s.regions.slice(0, 2).join('、')));
                     const metaStr = meta.length ? ` <span class="kg-chip-meta">${meta.join(' · ')}</span>` : '';
                     const tip = escapeHtml(s.name_en ? (s.name + ' · ' + s.name_en) : s.name);
-                    return `<span class="kg-chip" title="${tip}">📚 ${escapeHtml(s.name)}${metaStr}</span>`;
+                    const kgId = s.id != null ? s.id : '';
+                    const kgCat = s.category ? escapeHtml(s.category) : '';
+                    return `<span class="kg-chip" data-kg-id="${kgId}" data-kg-name="${escapeHtml(s.name)}" data-kg-cat="${kgCat}" title="${tip}">📚 ${escapeHtml(s.name)}${metaStr}</span>`;
                 }).join('');
                 srcDiv.innerHTML = chips;
                 contentSpan.parentNode.appendChild(srcDiv);
+                // 点击引用芯片 → 跳转到知识图谱详情（图谱页内联打开，否则深链跳转）
+                srcDiv.querySelectorAll('.kg-chip').forEach(chip => {
+                    chip.style.cursor = 'pointer';
+                    chip.addEventListener('click', () => {
+                        const id = chip.getAttribute('data-kg-id');
+                        const name = chip.getAttribute('data-kg-name');
+                        if (window.KgExplorer && window.KgExplorer.openItemById) {
+                            window.KgExplorer.openItemById(id);
+                        } else if (id) {
+                            window.location.href = '/knowledge-graph.html?focus=' + encodeURIComponent(id);
+                        } else if (name) {
+                            window.location.href = '/knowledge-graph.html?q=' + encodeURIComponent(name);
+                        }
+                    });
+                });
                 scrollToBottom();
             }
             if (imageUrl) {
